@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Calificaciones Docente</title>
+    <link rel="stylesheet" href="../../css/calificaciones.css" />
+    <link rel="stylesheet" href="../../css/navbar.css" />
+    <link rel="stylesheet" href="../../css/modalactualizar.css" />
+  </head>
+
+  <body>
+    <header class="header">
+      <div class="left-section">
+        <h1 class="logo">SICALI</h1>
+      </div>
+      <div class="user-info">
+        <div class="text-info">
+          <div class="role">Docente</div>
+          <div class="name" id="userName">Cargando...</div>
+        </div>
+        <div class="avatar" id="userAvatar" style="cursor: pointer;">
+          <img src="../../img/nino.png" alt="" />
+        </div>
+      </div>
+    </header>
+
+    <!-- Modal Cerrar Sesión -->
+    <div id="logoutModal" class="logout-modal" style="display: none;">
+      <button id="logoutBtn" class="logout-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+          <polyline points="16 17 21 12 16 7"></polyline>
+          <line x1="21" y1="12" x2="9" y2="12"></line>
+        </svg>
+        Cerrar Sesión
+      </button>
+    </div>
+
+    <nav class="sidebar" id="sidebar">
+      <ul class="menu-list">
+        <li>
+          <a href="../estudiantesdocente/estudiante.html">
+            <span class="icon"><img class="icon" src="../../icons/estudiante.svg" alt="" /></span>
+            <span class="text">Estudiantes</span>
+          </a>
+        </li>
+        <li>
+          <a href="../tutordocente/tutor.html">
+            <span class="icon"><img class="icon" src="../../icons/tutor.svg" alt="" /></span>
+            <span class="text">Tutor</span>
+          </a>
+        </li>
+        <li>
+          <a href="../asistencia/asistencia.html">
+            <span class="icon"><img class="icon" src="../../icons/asistencia.svg" alt="" /></span>
+            <span class="text">Asistencias</span>
+          </a>
+        </li>
+        <li class="active">
+          <span class="icon"><img class="icon" src="../../icons/calificaciones.svg" alt="" /></span>
+          <span class="text">Calificaciones</span>
+        </li>
+        <li>
+          <a href="../estadisticas/estadisticasdocente.html">
+            <span class="icon"><img class="icon" src="../../icons/estadisticas.svg" alt="" /></span>
+            <span class="text">Estadísticas</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+    <main class="content" id="content">
+      <section class="calificaciones-section">
+        <h1 class="titulo">Calificaciones</h1>
+        <h2 class="grupo" id="grupoNombre">Cargando grupo...</h2>
+
+        <div class="container">
+          <div class="acciones-superiores">
+            <div class="select-section">
+              <label>Asignatura</label>
+
+              <div class="select-asignatura">
+                <select id="asignaturaSelect">
+                  <option value="">Cargando asignaturas...</option>
+                </select>
+                <img
+                  src="../../icons/seleccionar.svg"
+                  alt="Desplegar"
+                  class="icono-select"
+                />
+              </div>
+            </div>
+            <div class="agregar">
+              <button class="btn-editar" onclick="showModal()">
+                <img
+                  src="../../icons/guardar.svg"
+                  alt="Icono agregar"
+                  class="icono-agregar"
+                />
+                Guardar
+              </button>
+            </div>
+          </div>
+
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Nombre</th>
+                  <th>Periodo 1</th>
+                  <th>Periodo 2</th>
+                  <th>Periodo 3</th>
+                  <th>Final</th>
+                </tr>
+              </thead>
+
+              <tbody id="estudiantesTableBody">
+                <tr>
+                  <td colspan="6" style="text-align: center; padding: 40px; color: #999;">
+                    Cargando estudiantes...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <div id="modal-overlay" class="modal-overlay">
+        <div class="modal">
+          <img src="../../icons/info.svg" alt="info" class="modal-icon" />
+          <h3>¿Desea Actualizarlo?</h3>
+          <p>Los datos actuales serán reemplazados por la nueva información</p>
+          <div class="modal-buttons">
+            <button class="confirm" onclick="confirmSave()">Guardar</button>
+            <button class="cancel" onclick="closeModal()">Cancelar</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="success-modal-overlay" class="modal-overlay">
+        <div class="modal">
+          <img src="../../icons/success.svg" alt="info" class="modal-icon" />
+          <h3>Actualizado Correctamente</h3>
+          <p>Se actualizo la información existente</p>
+          <div class="modal-buttons">
+            <button class="confirm" onclick="closeSuccessModal()">
+              Aceptar
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <script>
+        // Proteger esta página para docentes y admins
+        (function() {
+            function waitForRouteGuard(roles) {
+                if (typeof RouteGuard !== 'undefined') {
+                    RouteGuard.protect(roles);
+                } else {
+                    setTimeout(function() { waitForRouteGuard(roles); }, 50);
+                }
+            }
+            waitForRouteGuard(['docente', 'admin']);
+        })();
+
+        let currentGrupo = null;
+        let currentEstudiantes = [];
+
+        // Cargar información del docente logueado
+        (function() {
+          try {
+            const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
+            const userName = document.getElementById('userName');
+            
+            if (currentUser.nombre && currentUser.ape_p) {
+              const fullName = `${currentUser.nombre} ${currentUser.ape_p} ${currentUser.ape_m || ''}`.trim();
+              userName.textContent = fullName;
+            } else {
+              userName.textContent = 'Usuario';
+            }
+          } catch (error) {
+            console.error('Error al cargar datos del usuario:', error);
+            document.getElementById('userName').textContent = 'Usuario';
+          }
+        })();
+
+        // Cargar grupo del docente
+        async function loadGrupoDocente() {
+          try {
+            console.log('📚 Cargando grupo del docente...');
+            
+            const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
+            
+            if (!currentUser.id_usuario) {
+              throw new Error('No se encontró información del docente');
+            }
+
+            console.log('👤 Docente ID:', currentUser.id_usuario);
+
+            // Obtener todos los grupos y filtrar por docente
+            const todosGrupos = await gruposService.getAll();
+            const grupos = todosGrupos.filter(g => {
+              const docenteId = g.idDocente?.id_usuario || g.idDocente;
+              return Number(docenteId) === Number(currentUser.id_usuario);
+            });
+            
+            console.log('✅ Grupos encontrados:', grupos.length);
+            
+            if (!grupos || grupos.length === 0) {
+              document.getElementById('grupoNombre').textContent = 'No tienes grupos asignados';
+              document.getElementById('estudiantesTableBody').innerHTML = `
+                <tr><td colspan="6" style="text-align: center; padding: 40px; color: #999;">
+                  No tienes grupos asignados. Contacta al director.
+                </td></tr>`;
+              return;
+            }
+
+            // Usar el primer grupo (puedes agregar selector si hay múltiples)
+            currentGrupo = grupos[0];
+            document.getElementById('grupoNombre').textContent = `Grupo: ${currentGrupo.nombre} - Grado ${currentGrupo.grado}`;
+            
+            console.log('📖 Grupo cargado:', currentGrupo.nombre);
+            
+            await loadAsignaturas();
+            await loadEstudiantes();
+            
+          } catch (error) {
+            console.error('❌ Error cargando grupo:', error);
+            document.getElementById('grupoNombre').textContent = 'Error al cargar grupo';
+            alert('Error: ' + error.message);
+          }
+        }
+
+        // Cargar asignaturas del grupo
+        async function loadAsignaturas() {
+          try {
+            const select = document.getElementById('asignaturaSelect');
+            
+            if (!currentGrupo) {
+              select.innerHTML = '<option value="">Seleccionar grupo primero</option>';
+              return;
+            }
+
+            console.log('📚 Cargando asignaturas disponibles...');
+
+            // Cargar todas las asignaturas del sistema
+            const response = await httpClient.get(API_CONFIG.ENDPOINTS.ASIGNATURAS.LIST);
+            
+            if (!response.success || !response.data) {
+              throw new Error('No se pudieron cargar las asignaturas');
+            }
+
+            const asignaturas = Array.isArray(response.data) ? response.data : [response.data];
+            
+            console.log('✅ Asignaturas disponibles:', asignaturas.length);
+
+            if (asignaturas.length === 0) {
+              select.innerHTML = '<option value="">No hay asignaturas disponibles</option>';
+              return;
+            }
+
+            // Renderizar opciones de asignaturas
+            select.innerHTML = '<option value="">Seleccionar asignatura</option>';
+            asignaturas.forEach(asignatura => {
+              const option = document.createElement('option');
+              option.value = asignatura.idAsignatura;
+              option.textContent = asignatura.nombre;
+              option.dataset.asignaturaId = asignatura.idAsignatura;
+              select.appendChild(option);
+            });
+
+            console.log('✅ Selector de asignaturas actualizado con', asignaturas.length, 'asignaturas');
+
+          } catch (error) {
+            console.error('❌ Error cargando asignaturas:', error);
+            const select = document.getElementById('asignaturaSelect');
+            select.innerHTML = '<option value="">Error al cargar asignaturas</option>';
+          }
+        }
+
+        // Cargar estudiantes del grupo
+        async function loadEstudiantes() {
+          try {
+            if (!currentGrupo) return;
+
+            console.log('👥 Cargando estudiantes del grupo:', currentGrupo.idGrupo);
+
+            // Obtener todas las inscripciones y filtrar por grupo
+            const todasInscripciones = await estudianteGrupoService.getAll();
+            const inscripciones = todasInscripciones.filter(insc => {
+              const grupoId = insc.idGrupo || insc.grupo?.idGrupo;
+              return Number(grupoId) === Number(currentGrupo.idGrupo);
+            });
+            
+            console.log('✅ Inscripciones encontradas:', inscripciones.length);
+            
+            if (!inscripciones || inscripciones.length === 0) {
+              document.getElementById('estudiantesTableBody').innerHTML = `
+                <tr><td colspan="6" style="text-align: center; padding: 40px; color: #999;">
+                  No hay estudiantes inscritos en este grupo.
+                </td></tr>`;
+              currentEstudiantes = [];
+              return;
+            }
+
+            // Extraer estudiantes de las inscripciones
+            currentEstudiantes = inscripciones
+              .map(insc => insc.estudiante)
+              .filter(est => est !== null && est !== undefined);
+            
+            console.log('✅ Estudiantes en el grupo:', currentEstudiantes.length);
+
+            renderEstudiantes();
+
+          } catch (error) {
+            console.error('❌ Error cargando estudiantes:', error);
+            document.getElementById('estudiantesTableBody').innerHTML = `
+              <tr><td colspan="6" style="text-align: center; padding: 40px; color: #ff5555;">
+                Error al cargar estudiantes: ${error.message}
+              </td></tr>`;
+          }
+        }
+
+        // Renderizar tabla de estudiantes
+        async function renderEstudiantes() {
+          const tbody = document.getElementById('estudiantesTableBody');
+          
+          if (currentEstudiantes.length === 0) {
+            tbody.innerHTML = `
+              <tr><td colspan="6" style="text-align: center; padding: 40px; color: #999;">
+                No hay estudiantes en este grupo.
+              </td></tr>`;
+            return;
+          }
+
+          console.log('📝 Renderizando', currentEstudiantes.length, 'estudiantes');
+
+          tbody.innerHTML = currentEstudiantes.map((est, idx) => {
+            const nombreCompleto = `${est.nombre} ${est.ape_p} ${est.ape_m || ''}`.trim();
+            
+            return `
+              <tr data-estudiante-id="${est.id_usuario}">
+                <td>${idx + 1}</td>
+                <td>${nombreCompleto}</td>
+                <td><input type="number" class="calificacion-input" data-trimestre="1" min="0" max="10" step="0.1" value="0" placeholder="0.0" /></td>
+                <td><input type="number" class="calificacion-input" data-trimestre="2" min="0" max="10" step="0.1" value="0" placeholder="0.0" /></td>
+                <td><input type="number" class="calificacion-input" data-trimestre="3" min="0" max="10" step="0.1" value="0" placeholder="0.0" /></td>
+                <td><input type="number" class="calificacion-input" data-trimestre="4" min="0" max="10" step="0.1" value="0" placeholder="0.0" /></td>
+              </tr>
+            `;
+          }).join('');
+          
+          // Cargar calificaciones existentes
+          await loadCalificacionesExistentes();
+          
+          console.log('✅ Tabla renderizada');
+        }
+
+        // Cargar calificaciones existentes del backend
+        async function loadCalificacionesExistentes() {
+          try {
+            const asignaturaId = document.getElementById('asignaturaSelect').value;
+            if (!asignaturaId || !currentGrupo) return;
+
+            console.log('📊 Cargando calificaciones existentes para grupo', currentGrupo.idGrupo, 'asignatura', asignaturaId);
+
+            let calificacionesActuales = [];
+
+            // Intentar cargar del backend
+            try {
+              const response = await httpClient.get(API_CONFIG.ENDPOINTS.CALIFICACIONES.LIST);
+              
+              console.log('📦 Response completo del backend:', response);
+              
+              let calificaciones = [];
+              
+              // El httpClient ya desenvuelve response.data, pero calificaciones tiene otro nivel
+              if (response && response.data) {
+                // Si response.data tiene otra propiedad data (doble anidamiento)
+                if (response.data.data && Array.isArray(response.data.data)) {
+                  calificaciones = response.data.data;
+                } 
+                // Si response.data es directamente un array
+                else if (Array.isArray(response.data)) {
+                  calificaciones = response.data;
+                }
+                // Si response.data es un solo objeto
+                else {
+                  calificaciones = [response.data];
+                }
+              } 
+              // Si response es directamente un array
+              else if (Array.isArray(response)) {
+                calificaciones = response;
+              }
+              
+              console.log(`🔎 Total calificaciones en BD: ${calificaciones.length}`);
+              if (calificaciones.length > 0) {
+                console.log('📋 Primera calificación de ejemplo:', calificaciones[0]);
+              }
+              console.log(`🎯 Filtrando por grupo ${currentGrupo.idGrupo} y asignatura ${asignaturaId}`);
+              
+              // Filtrar calificaciones del grupo y asignatura actual
+              calificacionesActuales = calificaciones.filter(cal => {
+                const grupoId = cal.idGrupo || cal.grupo?.idGrupo;
+                const asigId = cal.idAsignatura || cal.asignatura?.idAsignatura;
+                const coincideGrupo = Number(grupoId) === Number(currentGrupo.idGrupo);
+                const coincideAsignatura = Number(asigId) === Number(asignaturaId);
+                
+                // Log detallado de cada calificación
+                console.log(`  📋 Cal: Estudiante=${cal.idEstudiante}, Grupo=${grupoId} (buscando ${currentGrupo.idGrupo}), Asig=${asigId} (buscando ${asignaturaId})`);
+                console.log(`     Coincide Grupo: ${coincideGrupo}, Coincide Asignatura: ${coincideAsignatura}`);
+                
+                if (coincideGrupo && coincideAsignatura) {
+                  console.log(`  ✅ MATCH! Esta calificación será cargada`);
+                }
+                
+                return coincideGrupo && coincideAsignatura;
+              });
+
+              console.log('✅ Calificaciones filtradas del backend:', calificacionesActuales.length);
+            } catch (error) {
+              console.warn('⚠️ Backend no disponible, usando localStorage:', error.message);
+            }
+
+            // Cargar calificaciones de localStorage
+            try {
+              const calificacionesLocales = JSON.parse(localStorage.getItem('calificaciones_pendientes') || '[]');
+              
+              const calificacionesLocalesActuales = calificacionesLocales.filter(cal => 
+                Number(cal.idGrupo) === Number(currentGrupo.idGrupo) && 
+                Number(cal.idAsignatura) === Number(asignaturaId)
+              );
+
+              if (calificacionesLocalesActuales.length > 0) {
+                console.log('📦 Calificaciones locales cargadas:', calificacionesLocalesActuales.length);
+                // Combinar con las del backend (localStorage tiene prioridad para evitar sobrescribir cambios recientes)
+                calificacionesLocalesActuales.forEach(calLocal => {
+                  const existe = calificacionesActuales.find(cal => 
+                    cal.idEstudiante === calLocal.idEstudiante
+                  );
+                  if (!existe) {
+                    calificacionesActuales.push(calLocal);
+                  } else {
+                    // Reemplazar con la versión local (más reciente)
+                    Object.assign(existe, calLocal);
+                  }
+                });
+              }
+            } catch (error) {
+              console.warn('Error al cargar calificaciones locales:', error);
+            }
+
+            if (calificacionesActuales.length === 0) {
+              console.log('ℹ️ No hay calificaciones previas para esta asignatura');
+              // Limpiar todos los inputs cuando no hay calificaciones
+              document.querySelectorAll('.calificacion-input').forEach(input => {
+                input.value = '0';
+              });
+              return;
+            }
+
+            console.log('✅ Total calificaciones encontradas:', calificacionesActuales.length);
+            console.log('📋 Calificaciones a cargar:', calificacionesActuales);
+
+            // Primero limpiar todos los inputs
+            document.querySelectorAll('.calificacion-input').forEach(input => {
+              input.value = '0';
+            });
+
+            // Rellenar inputs con calificaciones existentes
+            calificacionesActuales.forEach(cal => {
+              const estudianteId = cal.idEstudiante || cal.estudiante?.id_usuario;
+              const row = document.querySelector(`tr[data-estudiante-id="${estudianteId}"]`);
+              
+              console.log(`🔍 Buscando row para estudiante ${estudianteId}:`, row ? 'encontrado' : 'NO encontrado');
+              
+              if (row) {
+                const inputs = row.querySelectorAll('.calificacion-input');
+                
+                // Asegurarse de que los valores no sean null/undefined
+                const c1 = cal.calificacion1 !== null && cal.calificacion1 !== undefined ? cal.calificacion1 : 0;
+                const c2 = cal.calificacion2 !== null && cal.calificacion2 !== undefined ? cal.calificacion2 : 0;
+                const c3 = cal.calificacion3 !== null && cal.calificacion3 !== undefined ? cal.calificacion3 : 0;
+                const c4 = cal.calificacion4 !== null && cal.calificacion4 !== undefined ? cal.calificacion4 : 0;
+                
+                if (inputs[0]) inputs[0].value = c1;
+                if (inputs[1]) inputs[1].value = c2;
+                if (inputs[2]) inputs[2].value = c3;
+                if (inputs[3]) inputs[3].value = c4;
+                
+                console.log(`✅ Calificaciones cargadas para estudiante ${estudianteId}:`, c1, c2, c3, c4);
+              }
+            });
+
+          } catch (error) {
+            console.error('❌ Error cargando calificaciones:', error);
+          }
+        }
+
+        function showModal() {
+          const asignatura = document.getElementById('asignaturaSelect').value;
+          
+          if (!asignatura) {
+            alert('Por favor selecciona una asignatura');
+            return;
+          }
+
+          document.getElementById("modal-overlay").style.display = "flex";
+        }
+
+        function closeModal() {
+          document.getElementById("modal-overlay").style.display = "none";
+        }
+
+        function closeSuccessModal() {
+          document.getElementById("success-modal-overlay").style.display = "none";
+        }
+
+        async function confirmSave() {
+          try {
+            closeModal();
+            
+            const asignaturaId = document.getElementById('asignaturaSelect').value;
+            
+            if (!asignaturaId || !currentGrupo) {
+              alert('Error: Falta información del grupo o asignatura');
+              return;
+            }
+
+            console.log('💾 Guardando calificaciones...');
+
+            // Recolectar calificaciones de todos los estudiantes
+            const tbody = document.getElementById('estudiantesTableBody');
+            const rows = tbody.querySelectorAll('tr');
+            
+            const calificaciones = [];
+            let erroresValidacion = [];
+
+            rows.forEach((row, idx) => {
+              const estudianteId = row.dataset.estudianteId;
+              const inputs = row.querySelectorAll('.calificacion-input');
+              
+              // Validar que todos los campos tengan valores
+              const cal1 = parseFloat(inputs[0].value) || 0;
+              const cal2 = parseFloat(inputs[1].value) || 0;
+              const cal3 = parseFloat(inputs[2].value) || 0;
+              const cal4 = parseFloat(inputs[3].value) || 0;
+              
+              // Validar rango 0-10
+              if (cal1 < 0 || cal1 > 10 || cal2 < 0 || cal2 > 10 || 
+                  cal3 < 0 || cal3 > 10 || cal4 < 0 || cal4 > 10) {
+                erroresValidacion.push(`Estudiante ${idx + 1}: calificaciones fuera del rango 0-10`);
+              }
+              
+              // El backend acepta camelCase en JSON (idEstudiante, idGrupo, idAsignatura)
+              calificaciones.push({
+                idEstudiante: parseInt(estudianteId),
+                idGrupo: parseInt(currentGrupo.idGrupo),
+                idAsignatura: parseInt(asignaturaId),
+                calificacion1: cal1,
+                calificacion2: cal2,
+                calificacion3: cal3,
+                calificacion4: cal4
+              });
+            });
+
+            if (erroresValidacion.length > 0) {
+              alert('Errores de validación:\n' + erroresValidacion.join('\n'));
+              return;
+            }
+
+            console.log('📤 Enviando', calificaciones.length, 'calificaciones');
+
+            // Guardar cada calificación
+            let exitosas = 0;
+            let fallidas = 0;
+            const errores = [];
+            const calificacionesLocales = [];
+
+            for (const cal of calificaciones) {
+              try {
+                const response = await httpClient.post(
+                  API_CONFIG.ENDPOINTS.CALIFICACIONES.CREATE,
+                  cal
+                );
+                
+                if (response.success) {
+                  exitosas++;
+                  console.log('✅ Calificación guardada en backend:', cal);
+                } else {
+                  fallidas++;
+                  errores.push(`Estudiante ${cal.idEstudiante}: ${response.error || 'Error desconocido'}`);
+                }
+              } catch (error) {
+                console.warn('⚠️ Backend no disponible, guardando localmente:', error.message);
+                
+                // Guardar en localStorage como fallback
+                calificacionesLocales.push({
+                  ...cal,
+                  idCalificacion: `local_${Date.now()}_${cal.idEstudiante}_${cal.idAsignatura}`,
+                  timestamp: new Date().toISOString()
+                });
+                fallidas++;
+              }
+            }
+
+            // Guardar calificaciones locales si el backend falló
+            if (calificacionesLocales.length > 0) {
+              const calificacionesExistentes = JSON.parse(localStorage.getItem('calificaciones_pendientes') || '[]');
+              
+              // Filtrar duplicados (mismo estudiante, grupo y asignatura)
+              const calificacionesFiltradas = calificacionesExistentes.filter(calExistente => {
+                return !calificacionesLocales.some(calNueva => 
+                  calExistente.idEstudiante === calNueva.idEstudiante &&
+                  calExistente.idGrupo === calNueva.idGrupo &&
+                  calExistente.idAsignatura === calNueva.idAsignatura
+                );
+              });
+              
+              const todasCalificaciones = [...calificacionesFiltradas, ...calificacionesLocales];
+              localStorage.setItem('calificaciones_pendientes', JSON.stringify(todasCalificaciones));
+              console.log('💾 Calificaciones guardadas localmente:', calificacionesLocales.length);
+            }
+
+            console.log(`✅ Guardadas: ${exitosas}, ❌ Fallidas: ${fallidas}`);
+
+            if (fallidas > 0 && exitosas === 0 && calificacionesLocales.length > 0) {
+              // Todo se guardó localmente
+              console.log('💾 Todas las calificaciones guardadas en localStorage');
+              document.getElementById("success-modal-overlay").style.display = "flex";
+              alert(`✅ Se guardaron ${calificacionesLocales.length} calificaciones localmente.\n\n⚠️ El backend no está disponible (404).\nLas calificaciones se sincronizarán cuando el endpoint esté funcionando.`);
+            } else if (fallidas > 0) {
+              console.error('Errores:', errores);
+              alert(`Se guardaron ${exitosas} calificaciones en el servidor.\n${fallidas} fallaron y se guardaron localmente.\n\nRevisar consola para detalles.`);
+            } else {
+              document.getElementById("success-modal-overlay").style.display = "flex";
+            }
+
+          } catch (error) {
+            console.error('❌ Error guardando calificaciones:', error);
+            alert('Error al guardar calificaciones: ' + error.message);
+          }
+        }
+
+        // Inicializar página
+        window.addEventListener('DOMContentLoaded', () => {
+          const checkServices = setInterval(() => {
+            if (typeof gruposService !== 'undefined' && 
+                typeof estudianteGrupoService !== 'undefined' && 
+                typeof grupoAsignaturaService !== 'undefined' &&
+                typeof usuariosService !== 'undefined') {
+              clearInterval(checkServices);
+              loadGrupoDocente();
+              
+              // Event listener para cambio de asignatura
+              const asignaturaSelect = document.getElementById('asignaturaSelect');
+              if (asignaturaSelect) {
+                asignaturaSelect.addEventListener('change', async function() {
+                  const asignaturaId = this.value;
+                  if (asignaturaId && currentEstudiantes.length > 0) {
+                    console.log(`🔄 Cambiando a asignatura ${asignaturaId}...`);
+                    await loadCalificacionesExistentes();
+                  }
+                });
+              }
+            }
+          }, 100);
+        });
+      </script>
+    </main>
+
+    <!-- Estilos Modal Logout -->
+    <style>
+      /* Avatar clickeable */
+      #userAvatar {
+        cursor: pointer !important;
+        transition: opacity 0.2s;
+      }
+
+      #userAvatar:hover {
+        opacity: 0.8;
+      }
+
+      .logout-modal {
+        position: absolute;
+        top: 65px;
+        right: 20px;
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        padding: 8px;
+        z-index: 1001;
+        animation: fadeIn 0.2s ease;
+      }
+
+      @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(-10px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      .logout-btn {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 16px;
+        background: #ff4444;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 500;
+        transition: background 0.2s;
+        white-space: nowrap;
+      }
+
+      .logout-btn:hover {
+        background: #cc0000;
+      }
+    </style>
+
+    <script src="../../scripts/loadDependencies.js"></script>
+    <script src="../../scripts/utils/logoutModal.js"></script>
+  </body>
+</html>
